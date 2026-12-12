@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react';
 import Image from 'next/image';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -41,7 +40,6 @@ import terraceHeroImg from '@/src/assets/images/el7ara_terrace_hero_179703560201
 import coffeeStillImg from '@/src/assets/images/alexandria_coffee_still_1797035602996.jpg';
 import { QuotaBanner } from '@/components/QuotaBanner';
 import { MagneticButton } from '@/components/MagneticButton';
-import { InteractiveMapPanel } from '@/components/InteractiveMapPanel';
 import {
   El7araPlaceDetails,
   formatCleanAddress,
@@ -109,13 +107,11 @@ function renderAttributeIcon(key: string) {
 }
 
 interface WorkspaceProps {
-  apiKey: string;
   locale: Locale;
   onSelectLocale: (next: Locale) => void;
 }
 
 function El7araBrandWorkspace({
-  apiKey,
   locale,
   onSelectLocale,
 }: WorkspaceProps) {
@@ -153,6 +149,9 @@ function El7araBrandWorkspace({
         ) {
           triggerQuotaExceeded();
         }
+        if (data?.error?.status === 'MISSING_API_KEY') {
+          return null;
+        }
         if (!res.ok || !data?.place) {
           throw new Error(
             data?.error?.message ||
@@ -165,7 +164,9 @@ function El7araBrandWorkspace({
       })
       .then((loadedPlace) => {
         if (cancelled) return;
-        setPlace(loadedPlace);
+        if (loadedPlace) {
+          setPlace(loadedPlace);
+        }
         setPlaceLoading(false);
       })
       .catch((err: unknown) => {
@@ -1270,34 +1271,43 @@ function El7araBrandWorkspace({
               </div>
             </div>
 
-            {/* Column 3 (End in RTL = Left): Live Google Map Centered on El7ara Cafe */}
+            {/* Column 3 (End in RTL = Left): Responsive Dark Map Screenshots Linking to Google Maps */}
             <div className="lg:col-span-6 p-5 sm:p-8 flex items-center">
               <div className="w-full border border-[#F5EFE6]/15 bg-[#16120E] shadow-sm overflow-hidden">
-                {!apiKey ? (
-                  <div className="h-[340px] sm:h-[400px] flex flex-col items-center justify-center p-8 text-center">
-                    <Compass className="w-8 h-8 text-[#D49A56] mb-3" />
-                    <p className="text-sm text-[#C7BBA8]">
-                      Google Maps API key is required to render the interactive
-                      map.
-                    </p>
-                  </div>
-                ) : !destination ? (
-                  <div className="h-[340px] sm:h-[400px] flex flex-col items-center justify-center p-8 text-center">
-                    <Compass className="w-7 h-7 text-[#D49A56] mb-3 animate-spin" />
-                    <p className="text-sm text-[#C7BBA8]">
-                      {placeLoading
-                        ? t.metrics.checking
-                        : t.mapSection.emptyMap}
-                    </p>
-                  </div>
-                ) : (
-                  <InteractiveMapPanel
-                    place={place}
-                    locale={locale}
-                    destination={destination}
-                    className="relative w-full h-[320px] sm:h-[380px] lg:h-[400px] overflow-hidden bg-[#16120E]"
+                <a
+                  href={directionsLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.mapSection.openInGoogleMapsCta}
+                  className="block relative w-full aspect-[326/311] md:aspect-[822/507] overflow-hidden bg-[#16120E] group"
+                >
+                  {/* Mobile Map Preview */}
+                  <Image
+                    src="/assets/aistudio/image_4ee36f7f.png"
+                    alt={
+                      place?.displayName?.text
+                        ? `${place.displayName.text} — ${t.story.districtBadge}`
+                        : `El7ara Cafe — ${t.story.districtBadge}`
+                    }
+                    fill
+                    referrerPolicy="no-referrer"
+                    className="object-cover object-center md:hidden transition-transform duration-500 group-hover:scale-[1.015]"
+                    sizes="100vw"
                   />
-                )}
+                  {/* Desktop Map Preview */}
+                  <Image
+                    src="/assets/aistudio/image_f466480c.png"
+                    alt={
+                      place?.displayName?.text
+                        ? `${place.displayName.text} — ${t.story.districtBadge}`
+                        : `El7ara Cafe — ${t.story.districtBadge}`
+                    }
+                    fill
+                    referrerPolicy="no-referrer"
+                    className="hidden md:block object-cover object-center transition-transform duration-500 group-hover:scale-[1.015]"
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                  />
+                </a>
 
                 {/* Docked Clean Map Footer Bar */}
                 <div className="bg-[#16120E] border-t border-[#F5EFE6]/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -1505,36 +1515,17 @@ function El7araBrandWorkspace({
   );
 }
 
-export function El7araBrandExperience({ apiKey }: { apiKey: string }) {
+export function El7araBrandExperience() {
   const [locale, setLocale] = useState<Locale>('ar');
 
   const handleSelectLocale = useCallback((next: Locale) => {
     setLocale(next);
   }, []);
 
-  if (!apiKey) {
-    return (
-      <El7araBrandWorkspace
-        apiKey=""
-        locale={locale}
-        onSelectLocale={handleSelectLocale}
-      />
-    );
-  }
-
   return (
-    <APIProvider
-      key={locale}
-      apiKey={apiKey}
-      version="weekly"
-      language={locale}
-      region="EG"
-    >
-      <El7araBrandWorkspace
-        apiKey={apiKey}
-        locale={locale}
-        onSelectLocale={handleSelectLocale}
-      />
-    </APIProvider>
+    <El7araBrandWorkspace
+      locale={locale}
+      onSelectLocale={handleSelectLocale}
+    />
   );
 }
